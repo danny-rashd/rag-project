@@ -16,6 +16,8 @@ QDRANT_COLLECTIONS: dict[str, int] = {
     "voiceprints": VOICEPRINT_EMBEDDING_DIM,
 }
 
+JWT_ALGORITHM = "HS256"
+
 
 class Settings(BaseSettings):
     database_url: str
