@@ -6,10 +6,13 @@ UPLOAD_SUBDIR = "uploads"
 MAX_UPLOAD_SIZE_BYTES = 200 * 1024 * 1024  # 200 MB, covers the demo sample sizes in the proposal mockups
 
 TEXT_EMBEDDING_DIM = 3072  # text-embedding-3-large
-AUDIO_EMBEDDING_DIM = 256  # placeholder speaker-embedding dim, refined in Phase 6
-VIDEO_EMBEDDING_DIM = 768  # VideoCLIP-XL frame embeddings
-FACE_EMBEDDING_DIM = 512  # ArcFace-style face embeddings
-VOICEPRINT_EMBEDDING_DIM = 256  # dedicated speaker-embedding model, see SPECS.md Tech Stack
+# "audio" stores semantic embeddings of the transcript (same model/dim as
+# text) so unified semantic search covers audio content too. Speaker
+# identity vectors live separately in "voiceprints" (see VOICEPRINT_EMBEDDING_DIM).
+AUDIO_EMBEDDING_DIM = 3072
+VIDEO_EMBEDDING_DIM = 512  # CLIP ViT-B/32 frame embeddings (local CPU substitute for VideoCLIP-XL)
+FACE_EMBEDDING_DIM = 512  # CLIP ViT-B/32 embedding of the cropped face region (local substitute for ArcFace)
+VOICEPRINT_EMBEDDING_DIM = 256  # Resemblyzer speaker (d-vector) embedding
 
 QDRANT_COLLECTIONS: dict[str, int] = {
     "text": TEXT_EMBEDDING_DIM,
@@ -20,6 +23,14 @@ QDRANT_COLLECTIONS: dict[str, int] = {
 }
 
 JWT_ALGORITHM = "HS256"
+
+TEXT_EMBEDDING_MODEL = "text-embedding-3-large"
+TEXT_CHUNK_SIZE_CHARS = 1500
+TEXT_CHUNK_OVERLAP_CHARS = 200
+
+ASR_MODEL_SIZE = "base"  # faster-whisper model size; local CPU substitute for parakeet-ctc-0.6b
+
+VIDEO_MAX_SAMPLED_FRAMES = 8  # evenly-sampled frames per video, bounds demo processing cost
 
 
 class Settings(BaseSettings):
