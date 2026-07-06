@@ -20,3 +20,4 @@ resemblyzer==0.1.4
 opencv-python-headless==4.10.0.84
 open_clip_torch==2.32.0
 pytesseract==0.3.13
+langdetect==1.0.9
