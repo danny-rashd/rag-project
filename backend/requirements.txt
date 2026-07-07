@@ -22,3 +22,4 @@ open_clip_torch==2.32.0
 pytesseract==0.3.13
 langdetect==1.0.9
 anthropic==0.116.0
+sentence-transformers==3.4.1

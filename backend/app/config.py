@@ -5,11 +5,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 UPLOAD_SUBDIR = "uploads"
 MAX_UPLOAD_SIZE_BYTES = 200 * 1024 * 1024  # 200 MB, covers the demo sample sizes in the proposal mockups
 
-TEXT_EMBEDDING_DIM = 3072  # text-embedding-3-large
+TEXT_EMBEDDING_DIM = 1024  # deepseek-embedding
 # "audio" stores semantic embeddings of the transcript (same model/dim as
 # text) so unified semantic search covers audio content too. Speaker
 # identity vectors live separately in "voiceprints" (see VOICEPRINT_EMBEDDING_DIM).
-AUDIO_EMBEDDING_DIM = 3072
+AUDIO_EMBEDDING_DIM = 1024
 VIDEO_EMBEDDING_DIM = 512  # CLIP ViT-B/32 frame embeddings (local CPU substitute for VideoCLIP-XL)
 FACE_EMBEDDING_DIM = 512  # CLIP ViT-B/32 embedding of the cropped face region (local substitute for ArcFace)
 VOICEPRINT_EMBEDDING_DIM = 256  # Resemblyzer speaker (d-vector) embedding
@@ -24,9 +24,13 @@ QDRANT_COLLECTIONS: dict[str, int] = {
 
 JWT_ALGORITHM = "HS256"
 
-TEXT_EMBEDDING_MODEL = "text-embedding-3-large"
+TEXT_EMBEDDING_MODEL = "BAAI/bge-large-en-v1.5"
 TEXT_CHUNK_SIZE_CHARS = 1500
 TEXT_CHUNK_OVERLAP_CHARS = 200
+
+# Language detection samples only the start of a document — language is
+# uniform across a file, so reading the whole thing wastes time on large uploads.
+LANGUAGE_DETECTION_SAMPLE_CHARS = 4000
 
 ASR_MODEL_SIZE = "base"  # faster-whisper model size; local CPU substitute for parakeet-ctc-0.6b
 

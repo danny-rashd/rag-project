@@ -2,20 +2,23 @@ import uuid
 from pathlib import Path
 
 from docx import Document
-from openai import OpenAI
 from pypdf import PdfReader
 
-from app.config import TEXT_CHUNK_OVERLAP_CHARS, TEXT_CHUNK_SIZE_CHARS, TEXT_EMBEDDING_MODEL, settings
+from app.config import TEXT_CHUNK_OVERLAP_CHARS, TEXT_CHUNK_SIZE_CHARS, TEXT_EMBEDDING_MODEL
 from app.vectorstore import client as qdrant_client
 
-_openai_client: OpenAI | None = None
+_st_model = None
+
+# Qdrant rejects request payloads over 32 MB; batch upserts to stay well under it.
+_UPSERT_BATCH_SIZE = 256
 
 
-def _get_openai_client() -> OpenAI:
-    global _openai_client
-    if _openai_client is None:
-        _openai_client = OpenAI(api_key=settings.embeddings_api_key)
-    return _openai_client
+def _get_st_model():
+    global _st_model
+    if _st_model is None:
+        from sentence_transformers import SentenceTransformer
+        _st_model = SentenceTransformer(TEXT_EMBEDDING_MODEL)
+    return _st_model
 
 
 def extract_document_text(storage_path: str) -> str:
@@ -82,7 +85,7 @@ def chunk_text(
 
 def embed_text_chunks(chunks: list[str]) -> list[list[float]]:
     """
-    Embed a batch of text chunks using the configured embeddings model.
+    Embed a batch of text chunks using the local sentence-transformers model.
 
     Args:
         chunks (list[str]): Text chunks to embed.
@@ -91,12 +94,14 @@ def embed_text_chunks(chunks: list[str]) -> list[list[float]]:
         list[list[float]]: One embedding vector per input chunk, in order.
 
     Notes:
-        Calls the OpenAI embeddings API; requires settings.embeddings_api_key.
+        Uses a locally downloaded sentence-transformers model; no API key required.
+        Model is lazy-loaded and cached on first call.
     """
     if not chunks:
         return []
-    response = _get_openai_client().embeddings.create(model=TEXT_EMBEDDING_MODEL, input=chunks)
-    return [item.embedding for item in response.data]
+    model = _get_st_model()
+    vectors = model.encode(chunks, normalize_embeddings=True)
+    return [v.tolist() for v in vectors]
 
 
 def embed_and_store_document(uploaded_file_id: int, storage_path: str) -> int:
@@ -133,5 +138,8 @@ def embed_and_store_document(uploaded_file_id: int, storage_path: str) -> int:
         }
         for index, (chunk, vector) in enumerate(zip(chunks, vectors))
     ]
-    qdrant_client.upsert(collection_name="text", points=points)
+    for start in range(0, len(points), _UPSERT_BATCH_SIZE):
+        qdrant_client.upsert(
+            collection_name="text", points=points[start : start + _UPSERT_BATCH_SIZE]
+        )
     return len(points)

@@ -3,7 +3,7 @@ from pathlib import Path
 from faster_whisper import WhisperModel
 from langdetect import LangDetectException, detect_langs
 
-from app.config import ASR_MODEL_SIZE
+from app.config import ASR_MODEL_SIZE, LANGUAGE_DETECTION_SAMPLE_CHARS
 from app.models.enums import Modality
 
 _whisper_model: WhisperModel | None = None
@@ -16,35 +16,58 @@ def _get_whisper_model() -> WhisperModel:
     return _whisper_model
 
 
-def _read_document_text(storage_path: str) -> str:
+def _read_document_text(
+    storage_path: str, max_chars: int = LANGUAGE_DETECTION_SAMPLE_CHARS
+) -> str:
     """
     Extract a plain-text sample from a document file for language detection.
 
     Args:
         storage_path (str): Path to the file on disk.
+        max_chars (int): Stop extracting once this many characters are gathered.
+            Language is uniform across a document, so a small leading sample is
+            enough and avoids reading every page of large files.
 
     Returns:
-        str: Extracted text; empty string for unrecognised file types.
+        str: Extracted text, truncated to roughly max_chars; empty string for
+            unrecognised file types.
 
     Notes:
         Intentionally self-contained (no vectorstore dependency) so
         language detection tests remain hermetic. Supports .txt, .pdf,
-        and .docx; any other extension silently returns "".
+        and .docx; any other extension silently returns "". For PDF and DOCX,
+        extraction stops early once max_chars is reached instead of processing
+        every page/paragraph.
     """
     path = Path(storage_path)
     ext = path.suffix.lower()
     if ext == ".txt":
-        return path.read_text(encoding="utf-8", errors="ignore")
+        with path.open("r", encoding="utf-8", errors="ignore") as fh:
+            return fh.read(max_chars)
     if ext == ".pdf":
         from pypdf import PdfReader  # noqa: PLC0415
 
         reader = PdfReader(str(path))
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        parts: list[str] = []
+        total = 0
+        for page in reader.pages:
+            parts.append(page.extract_text() or "")
+            total += len(parts[-1])
+            if total >= max_chars:
+                break
+        return "\n".join(parts)[:max_chars]
     if ext == ".docx":
         from docx import Document as DocxDocument  # noqa: PLC0415
 
         doc = DocxDocument(str(path))
-        return "\n".join(p.text for p in doc.paragraphs)
+        parts = []
+        total = 0
+        for p in doc.paragraphs:
+            parts.append(p.text)
+            total += len(p.text)
+            if total >= max_chars:
+                break
+        return "\n".join(parts)[:max_chars]
     return ""
 
 
